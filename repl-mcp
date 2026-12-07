@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+set -euo pipefail
+project_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+usage() {
+  cat <<'HELP'
+Usage: repl-mcp [--stdio | --help | --version]
+
+MCP server for evaluating Clojure through ordinary socket REPLs.
+A connected MCP client owns persistent sessions; the target JVM needs no extra dependency.
+
+  --stdio    Serve MCP JSON-RPC on stdin/stdout (default when stdin is piped).
+  --help     Show this help and exit.
+  --version  Show the version and exit.
+
+Configure your MCP client to launch this command with args ["--stdio"].
+Then call these tools from the client:
+
+  open_session       {"host":"127.0.0.1","port":50505}
+  evaluate           {"session_id":"<returned id>","code":"(+ 1 1)"}
+  evaluation_status  {"evaluation_id":"<returned id>"}
+  read_output        {"evaluation_id":"<returned id>"}
+  close_session      {"session_id":"<returned id>"}
+
+Also available: list_sessions, list_evaluations, read_session_output,
+interrupt_evaluation. MCP discovery: tools/list and resource repl-mcp://guide.
+Per-call controls: print_length, print_level, preview_chars.
+interrupt_evaluation requests a cooperative interrupt, not guaranteed termination.
+Evaluation waits for completion by default and returns the result.
+Supply wait_ms only to return early; disk storage also keeps the result in the response.
+Reuse session_id to preserve namespace and *1/*2/*3 across evaluations.
+A wait timeout does not stop execution; poll evaluation_status, don't resubmit.
+Large output or evaluations taking >=1 second are saved to local temp files.
+Saved files are removed on eviction or server shutdown.
+
+This is a stdio server, not an interactive Clojure prompt or a TCP listener.
+Port 50505 above belongs to your existing Clojure socket REPL.
+HELP
+  printf '\nDocumentation: %s/docs/guide.md\n' "$project_dir"
+}
+if (( $# > 1 )); then
+  printf 'Error: expected at most one option. See repl-mcp --help.\n' >&2
+  exit 2
+fi
+case "${1:-}" in
+  --help|-h) usage; exit 0 ;;
+  --version) printf 'repl-mcp 0.2.0\n'; exit 0 ;;
+  --stdio) ;;
+  '') if [[ -t 0 ]]; then usage; exit 0; fi ;;
+  *) printf 'Error: unknown option: %s. See repl-mcp --help.\n' "$1" >&2; exit 2 ;;
+esac
+exec bb "$project_dir/server.clj"

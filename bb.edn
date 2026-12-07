@@ -1,0 +1,4 @@
+{:tasks {mcp {:doc "Start the stdio MCP server"
+              :task (load-file "server.clj")}
+         test {:doc "Run integration tests against disposable JVMs"
+               :task (shell "python3" "tests/integration.py")}}}
